@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
+import { notifyOrder } from "@/lib/notify";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const MSG: Record<string, string> = {
@@ -20,6 +22,7 @@ export async function courierDeliver(input: unknown): Promise<{ ok: true } | { o
   if (!data.user) return { ok: false, error: "Connectez-vous." };
   const { error } = await createServiceClient().rpc("courier_deliver", { p_order: p.data.orderId, p_courier: data.user.id, p_amount: p.data.amount });
   if (error) return { ok: false, error: MSG[Object.keys(MSG).find((k) => error.message.includes(k)) ?? ""] ?? "Opération impossible." };
+  after(() => notifyOrder("delivered", p.data.orderId));
   revalidatePath("/livreur", "layout");
   revalidatePath("/admin", "layout");
   return { ok: true };

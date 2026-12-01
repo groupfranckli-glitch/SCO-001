@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyOrder } from "@/lib/notify";
 import { checkoutSchema, promoDiscount } from "@/lib/checkout";
 import { allow } from "@/lib/rate-limit";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -46,7 +48,8 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
       const key = Object.keys(ERRORS).find((k) => error.message.includes(k));
       return { ok: false, error: key ? ERRORS[key] : "La commande n'a pas pu être enregistrée. Réessayez." };
     }
-    const row = (data as { r_order_number: string }[])[0];
+    const row = (data as { r_order_number: string; r_order_id: string; r_replayed?: boolean }[])[0];
+    if (!row.r_replayed) after(() => notifyOrder("new_order", row.r_order_id));
     return { ok: true, number: row.r_order_number };
   } catch {
     return { ok: false, error: "Service momentanément indisponible. Réessayez dans un instant." };

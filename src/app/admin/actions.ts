@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { getAdmin } from "@/lib/admin";
+import { notifyOrder } from "@/lib/notify";
 import { createServiceClient } from "@/lib/supabase/server";
 
 export type AdminResult = { ok: true } | { ok: false; error: string };
@@ -36,6 +38,7 @@ export async function setOrderStatus(input: unknown): Promise<AdminResult> {
     p_actor: admin.id,
   });
   if (error) return { ok: false, error: explain(error.message, error.code) };
+  if (p.data.status === "confirmed") after(() => notifyOrder("confirmed", p.data.orderId));
   revalidatePath("/admin", "layout");
   return { ok: true };
 }
